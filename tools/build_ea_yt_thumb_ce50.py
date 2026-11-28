@@ -67,7 +67,7 @@ def main():
     tracked(d, (58, 50), "50-MINUTE INTERVALS  ·  100 ROUNDS", font(MONT_B, 22), GOLD, 3.2)
     d.text((54, 72), "CALISTHENICS", font=font(BARLOW, 124), fill=IVORY)
     d.text((54, 190), "ENDURANCE", font=font(BARLOW, 146), fill=GOLD)
-    rows = [("125", "PULL-UPS"), ("250", "DIPS"), ("250", "INVERTED ROWS"), ("375", "PUSH-UPS")]
+    rows = [("130", "PULL-UPS"), ("250", "DIPS"), ("240", "INVERTED ROWS"), ("375", "PUSH-UPS")]  # as done (round 39 swap)
     fn, fl = font(BODONI, 58), font(BARLOW, 46)
     y = 360
     for n, lab in rows:
@@ -75,7 +75,7 @@ def main():
         d.text((228, y + 10), lab, font=fl, fill=IVORY)
         y += 62
     d.rectangle((52, 622, 560, 690), fill=GOLD)
-    d.text((306, 656), "1,000 TOTAL REPS", font=font(BARLOW, 52), fill=BG, anchor="mm")
+    d.text((306, 656), "995 TOTAL REPS", font=font(BARLOW, 52), fill=BG, anchor="mm")
     logo = Image.open(ROOT / "brand/assets/ctd-cinematic-logo.png").convert("RGBA").resize((116, 116), Image.LANCZOS)
     canvas.paste(logo, (W - 116 - 26, H - 116 - 22), logo)  # bottom-right: clear of his flexed arms
     canvas.save(sys.argv[3], quality=92)

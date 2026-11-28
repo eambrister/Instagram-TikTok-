@@ -36,17 +36,22 @@ PLANS = {
     # 50-min calisthenics endurance intervals (2026-11-28): one move per 30 s round, 100 rounds
     "ce50": dict(moves=[("PULL-UPS", 5), ("DIPS", 10), ("INVERTED ROWS", 10), ("PUSH-UPS", 15)], interval=30, rounds=100,
                  unit="ROUND", cycle_word="CYCLE",
+                 # What he actually did: in round 39 he did push-ups instead of inverted rows, then kept the
+                 # rotation going from there (round 40 pull-ups ... round 100 pull-ups). Labels follow this.
+                 sequence=[(k - 1) % 4 for k in range(1, 39)] + [k % 4 for k in range(39, 101)],
                  intro=("50-MINUTE CALISTHENICS ENDURANCE", "5 PULL-UPS  \u00b7  10 DIPS  \u00b7  10 INVERTED ROWS  \u00b7  15 PUSH-UPS",
-                        "ONE MOVE EVERY 30 SECONDS  \u00b7  100 ROUNDS  \u00b7  1,000 REPS"),
-                 finish=("50 MINUTES. DONE.", "125 PULL-UPS  \u00b7  250 DIPS  \u00b7  250 ROWS  \u00b7  375 PUSH-UPS  \u00b7  1,000 REPS")),
+                        "ONE MOVE EVERY 30 SECONDS  \u00b7  100 ROUNDS  \u00b7  995 REPS"),
+                 finish=("50 MINUTES. DONE.", "130 PULL-UPS  \u00b7  250 DIPS  \u00b7  240 ROWS  \u00b7  375 PUSH-UPS  \u00b7  995 REPS")),
 }
 PLAN = PLANS["emom42"]
 
 
 def use_plan(name):
-    global PLAN, MOVES, INTERVAL, ROUNDS, CYCLES, MINUTES
+    global PLAN, MOVES, INTERVAL, ROUNDS, CYCLES, MINUTES, SEQ, TOTALS
     PLAN = PLANS[name]
     MOVES, INTERVAL, ROUNDS = PLAN["moves"], PLAN["interval"], PLAN["rounds"]
+    SEQ = PLAN.get("sequence") or [u % len(MOVES) for u in range(ROUNDS)]
+    TOTALS = [MOVES[i][1] * SEQ.count(i) for i in range(len(MOVES))]
     CYCLES = ROUNDS // len(MOVES)
     MINUTES = ROUNDS * INTERVAL / 60
 
@@ -90,8 +95,8 @@ def overlay(sec, W, H):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     unit = sec // INTERVAL      # 0-based round/minute
     left = INTERVAL - sec % INTERVAL
-    mv, reps = MOVES[unit % n]
-    nmv, nreps = MOVES[(unit + 1) % n]
+    mv, reps = MOVES[SEQ[unit]]
+    nmv, nreps = MOVES[SEQ[min(unit + 1, ROUNDS - 1)]]
     cycle = unit // n + 1
 
     # --- top-left: round/minute, current move, next ---
@@ -126,7 +131,7 @@ def overlay(sec, W, H):
     # --- bottom: totals + cycle ---
     done = [0] * n
     for m in range(unit):  # completed rounds only
-        done[m % n] += MOVES[m % n][1]
+        done[SEQ[m]] += MOVES[SEQ[m]][1]
     col_w = int(300 * s) if n <= 3 else int(285 * s)
     lab_w = int(250 * s) if n <= 3 else int(230 * s)
     bw, bh = int(28 * s) + lab_w + col_w * n, int(96 * s)
@@ -136,8 +141,8 @@ def overlay(sec, W, H):
     bd.text((x, bh // 2), f"{PLAN['cycle_word']} {cycle} / {CYCLES}", font=font(BARLOW, int(42 * s)), fill=PALE, anchor="lm")
     x += lab_w
     for i, (name, r_) in enumerate(MOVES):
-        tot = r_ * CYCLES
-        active = i == unit % n
+        tot = TOTALS[i]
+        active = i == SEQ[unit]
         bd.text((x, bh // 2 - int(14 * s)), name, font=font(MONT_B, int(18 * s)), fill=IVORY if active else SILVER, anchor="lm")
         bd.text((x, bh // 2 + int(16 * s)), f"{done[i]} / {tot}", font=font(BARLOW, int(38 * s)),
                 fill=PALE if active else IVORY, anchor="lm")
