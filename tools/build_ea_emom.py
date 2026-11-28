@@ -1,4 +1,4 @@
-"""Edison's 42-minute rotating EMOM for YouTube (16:9).
+"""Edison's interval workouts for YouTube (16:9): plans "emom42" and "ce50" (see PLANS).
 
 Rotating EMOM: minute 1 = 10 push-ups, minute 2 = 10 burpees, minute 3 = 20 squats, repeat x14
 (140 push-ups, 140 burpees, 280 squats, 560 reps). His own interval beep is kept; the overlay is
@@ -26,9 +26,32 @@ OBS = (7, 8, 10)
 SILVER = (170, 176, 185)
 CRIMSON = (214, 52, 70)
 
-MOVES = [("PUSH-UPS", 10), ("BURPEES", 10), ("SQUATS", 20)]
-MINUTES = 42
-CYCLES = MINUTES // len(MOVES)
+PLANS = {
+    # 42-min rotating EMOM (2026-11-26): one move per minute
+    "emom42": dict(moves=[("PUSH-UPS", 10), ("BURPEES", 10), ("SQUATS", 20)], interval=60, rounds=42,
+                   unit="MIN", cycle_word="ROUND",
+                   intro=("42-MINUTE ROTATING EMOM", "MIN 1: 10 PUSH-UPS   \u00b7   MIN 2: 10 BURPEES   \u00b7   MIN 3: 20 SQUATS",
+                          "14 ROUNDS  \u00b7  560 REPS  \u00b7  NO GYM"),
+                   finish=("42 MINUTES. DONE.", "140 PUSH-UPS  \u00b7  140 BURPEES  \u00b7  280 SQUATS  \u00b7  560 REPS")),
+    # 50-min calisthenics endurance intervals (2026-11-28): one move per 30 s round, 100 rounds
+    "ce50": dict(moves=[("PULL-UPS", 5), ("DIPS", 10), ("INVERTED ROWS", 10), ("PUSH-UPS", 15)], interval=30, rounds=100,
+                 unit="ROUND", cycle_word="CYCLE",
+                 intro=("50-MINUTE CALISTHENICS ENDURANCE", "5 PULL-UPS  \u00b7  10 DIPS  \u00b7  10 INVERTED ROWS  \u00b7  15 PUSH-UPS",
+                        "ONE MOVE EVERY 30 SECONDS  \u00b7  100 ROUNDS  \u00b7  1,000 REPS"),
+                 finish=("50 MINUTES. DONE.", "125 PULL-UPS  \u00b7  250 DIPS  \u00b7  250 ROWS  \u00b7  375 PUSH-UPS  \u00b7  1,000 REPS")),
+}
+PLAN = PLANS["emom42"]
+
+
+def use_plan(name):
+    global PLAN, MOVES, INTERVAL, ROUNDS, CYCLES, MINUTES
+    PLAN = PLANS[name]
+    MOVES, INTERVAL, ROUNDS = PLAN["moves"], PLAN["interval"], PLAN["rounds"]
+    CYCLES = ROUNDS // len(MOVES)
+    MINUTES = ROUNDS * INTERVAL / 60
+
+
+use_plan("emom42")
 
 GRADES = {
     # Edison's pick: the footage exactly as filmed, no colour or brightness change
@@ -61,27 +84,30 @@ def shadowed(base, im, xy, blur=14, a=150):
 
 
 def overlay(sec, W, H):
-    """Overlay for second `sec` after the first beep (0 .. MINUTES*60-1)."""
+    """Overlay for second `sec` after the first beep (0 .. ROUNDS*INTERVAL-1)."""
     s = W / 1920
+    n = len(MOVES)
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    minute = sec // 60          # 0-based
-    left = 60 - sec % 60
-    mv, reps = MOVES[minute % 3]
-    nmv, nreps = MOVES[(minute + 1) % 3]
-    cycle = minute // 3 + 1
+    unit = sec // INTERVAL      # 0-based round/minute
+    left = INTERVAL - sec % INTERVAL
+    mv, reps = MOVES[unit % n]
+    nmv, nreps = MOVES[(unit + 1) % n]
+    cycle = unit // n + 1
 
-    # --- top-left: minute, current move, next ---
-    pw, ph = int(560 * s), int(250 * s)
+    # --- top-left: round/minute, current move, next ---
+    fb, fx = font(BARLOW, int(110 * s)), font(BARLOW, int(72 * s))
+    tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    tw = tmp.textlength(mv, font=fb)
+    pw, ph = int(max(560 * s, 30 * s + tw + 18 * s + tmp.textlength(f"\u00d7{reps}", font=fx) + 36 * s)), int(250 * s)
     p = panel((pw, ph))
     d = ImageDraw.Draw(p)
-    d.text((int(30 * s), int(22 * s)), f"MIN {minute + 1:02d} / {MINUTES}", font=font(MONT_B, int(30 * s)), fill=PALE)
-    d.text((int(30 * s), int(62 * s)), f"{mv}", font=font(BARLOW, int(110 * s)), fill=IVORY)
-    tw = d.textlength(mv, font=font(BARLOW, int(110 * s)))
-    d.text((int(30 * s + tw + 18 * s), int(96 * s)), f"×{reps}", font=font(BARLOW, int(72 * s)), fill=PALE)
-    if minute + 1 < MINUTES:
-        d.text((int(30 * s), int(196 * s)), f"NEXT: {nmv} ×{nreps}", font=font(MONT_M, int(26 * s)), fill=SILVER)
+    d.text((int(30 * s), int(22 * s)), f"{PLAN['unit']} {unit + 1:02d} / {ROUNDS}", font=font(MONT_B, int(30 * s)), fill=PALE)
+    d.text((int(30 * s), int(62 * s)), mv, font=fb, fill=IVORY)
+    d.text((int(30 * s + tw + 18 * s), int(96 * s)), f"\u00d7{reps}", font=fx, fill=PALE)
+    if unit + 1 < ROUNDS:
+        d.text((int(30 * s), int(196 * s)), f"NEXT: {nmv} \u00d7{nreps}", font=font(MONT_M, int(26 * s)), fill=SILVER)
     else:
-        d.text((int(30 * s), int(196 * s)), "LAST MINUTE. FINISH IT.", font=font(MONT_B, int(26 * s)), fill=CRIMSON)
+        d.text((int(30 * s), int(196 * s)), "LAST ROUND. FINISH IT.", font=font(MONT_B, int(26 * s)), fill=CRIMSON)
     shadowed(im, p, (int(48 * s), int(44 * s)))
 
     # --- top-right: countdown ring ---
@@ -90,43 +116,42 @@ def overlay(sec, W, H):
     rd = ImageDraw.Draw(ring)
     rd.ellipse((10, 10, 10 + 2 * R, 10 + 2 * R), fill=OBS + (200,))
     rd.arc((14, 14, 6 + 2 * R, 6 + 2 * R), 0, 360, fill=(60, 62, 70, 255), width=int(12 * s))
-    frac = left / 60
     col = CRIMSON if left <= 5 else GOLD
-    rd.arc((14, 14, 6 + 2 * R, 6 + 2 * R), -90, -90 + 360 * frac, fill=col + (255,), width=int(12 * s))
-    txt = f"0:{left:02d}" if left < 60 else "1:00"
-    f = font(BARLOW, int(86 * s))
-    rd.text((10 + R, 10 + R - int(8 * s)), txt, font=f, fill=IVORY, anchor="mm")
+    rd.arc((14, 14, 6 + 2 * R, 6 + 2 * R), -90, -90 + 360 * left / INTERVAL, fill=col + (255,), width=int(12 * s))
+    txt = f"{left // 60}:{left % 60:02d}"
+    rd.text((10 + R, 10 + R - int(8 * s)), txt, font=font(BARLOW, int(86 * s)), fill=IVORY, anchor="mm")
     rd.text((10 + R, 10 + R + int(52 * s)), "LEFT", font=font(MONT_M, int(20 * s)), fill=SILVER, anchor="mm")
     shadowed(im, ring, (W - ring.width - int(48 * s), int(36 * s)))
 
-    # --- bottom: totals + round ---
-    done = [0, 0, 0]
-    for m in range(minute):  # completed minutes only
-        done[m % 3] += MOVES[m % 3][1]
-    bw, bh = int(1180 * s), int(96 * s)
+    # --- bottom: totals + cycle ---
+    done = [0] * n
+    for m in range(unit):  # completed rounds only
+        done[m % n] += MOVES[m % n][1]
+    col_w = int(300 * s) if n <= 3 else int(285 * s)
+    lab_w = int(250 * s) if n <= 3 else int(230 * s)
+    bw, bh = int(28 * s) + lab_w + col_w * n, int(96 * s)
     b = panel((bw, bh), r=int(22 * s))
     bd = ImageDraw.Draw(b)
     x = int(28 * s)
-    bd.text((x, bh // 2), f"ROUND {cycle} / {CYCLES}", font=font(BARLOW, int(46 * s)), fill=PALE, anchor="lm")
-    x += int(250 * s)
+    bd.text((x, bh // 2), f"{PLAN['cycle_word']} {cycle} / {CYCLES}", font=font(BARLOW, int(42 * s)), fill=PALE, anchor="lm")
+    x += lab_w
     for i, (name, r_) in enumerate(MOVES):
         tot = r_ * CYCLES
-        active = i == minute % 3
+        active = i == unit % n
         bd.text((x, bh // 2 - int(14 * s)), name, font=font(MONT_B, int(18 * s)), fill=IVORY if active else SILVER, anchor="lm")
         bd.text((x, bh // 2 + int(16 * s)), f"{done[i]} / {tot}", font=font(BARLOW, int(38 * s)),
                 fill=PALE if active else IVORY, anchor="lm")
-        # progress bar
-        bx, by, bwid = x + int(150 * s), bh // 2 + int(14 * s), int(110 * s)
+        bx, by, bwid = x + int(150 * s), bh // 2 + int(14 * s), int(100 * s)
         bd.rounded_rectangle((bx, by - 4, bx + bwid, by + 4), 4, fill=(60, 62, 70, 255))
         bd.rounded_rectangle((bx, by - 4, bx + max(8, int(bwid * done[i] / tot)), by + 4), 4,
                              fill=(GOLD if active else SILVER) + (255,))
-        x += int(300 * s)
+        x += col_w
     shadowed(im, b, ((W - bw) // 2, H - bh - int(44 * s)))
     return im
 
 
 def title_card(W, H, kind):
-    """Intro (before the first beep) and finish (after the last minute) overlays."""
+    """Intro (before the first beep) and finish (after the last round) overlays."""
     s = W / 1920
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     grad = Image.new("L", (1, H))
@@ -135,26 +160,26 @@ def title_card(W, H, kind):
     im.paste(Image.new("RGBA", (W, H), OBS + (255,)), (0, 0), grad.resize((W, H)))
     d = ImageDraw.Draw(im)
     if kind == "intro":
-        d.text((W // 2, int(150 * s)), "42-MINUTE ROTATING EMOM", font=font(BARLOW, int(120 * s)), fill=IVORY, anchor="mm")
-        d.text((W // 2, int(250 * s)), "MIN 1: 10 PUSH-UPS   ·   MIN 2: 10 BURPEES   ·   MIN 3: 20 SQUATS",
-               font=font(MONT_B, int(34 * s)), fill=PALE, anchor="mm")
-        d.text((W // 2, int(312 * s)), "14 ROUNDS  ·  560 REPS  ·  NO GYM", font=font(MONT_M, int(30 * s)), fill=SILVER, anchor="mm")
+        a, b, c = PLAN["intro"]
+        d.text((W // 2, int(150 * s)), a, font=font(BARLOW, int(110 * s)), fill=IVORY, anchor="mm")
+        d.text((W // 2, int(250 * s)), b, font=font(MONT_B, int(34 * s)), fill=PALE, anchor="mm")
+        d.text((W // 2, int(312 * s)), c, font=font(MONT_M, int(30 * s)), fill=SILVER, anchor="mm")
     else:
-        d.text((W // 2, int(150 * s)), "42 MINUTES. DONE.", font=font(BARLOW, int(130 * s)), fill=IVORY, anchor="mm")
-        d.text((W // 2, int(255 * s)), "140 PUSH-UPS  ·  140 BURPEES  ·  280 SQUATS  ·  560 REPS",
-               font=font(MONT_B, int(34 * s)), fill=PALE, anchor="mm")
+        a, b = PLAN["finish"]
+        d.text((W // 2, int(150 * s)), a, font=font(BARLOW, int(130 * s)), fill=IVORY, anchor="mm")
+        d.text((W // 2, int(255 * s)), b, font=font(MONT_B, int(32 * s)), fill=PALE, anchor="mm")
     return im
 
 
 def make_overlays(out, W, H):
+    out.mkdir(parents=True, exist_ok=True)
     title_card(W, H, "intro").save(out / "intro.png")
     title_card(W, H, "finish").save(out / "finish.png")
-    out.mkdir(parents=True, exist_ok=True)
-    for sec in range(MINUTES * 60):
+    for sec in range(ROUNDS * INTERVAL):
         overlay(sec, W, H).save(out / f"ov_{sec:05d}.png", compress_level=1)
 
 
-def end_card(out, W, H, secs=3.0):
+def end_card(out, W, H, secs=3.0, fps=24):
     """CTD end card clip (logo, name, footer) with silent audio."""
     from build_ea_50_more_days import ROOT
     im = Image.new("RGB", (W, H), OBS)
@@ -166,41 +191,44 @@ def end_card(out, W, H, secs=3.0):
     d.text((W // 2, int(H * 0.22) + logo.height + int(120 * s)), "DISCIPLINE  ·  ACCOUNTABILITY  ·  CONSISTENCY",
            font=font(MONT_M, int(26 * s)), fill=PALE, anchor="mm")
     im.save(out / "endcard.png")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "24", "-t", str(secs), "-i", str(out / "endcard.png"),
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(fps), "-t", str(secs), "-i", str(out / "endcard.png"),
                     "-f", "lavfi", "-t", str(secs), "-i", "anullsrc=r=48000:cl=stereo",
                     "-vf", "fade=in:0:12,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-b:a", "192k",
                     "-shortest", str(out / "endcard.mp4")], check=True)
 
 
-def render(src, out, final, t0, grade, only=None):
+def render(src, out, final, t0, grade, only=None, fps=24, gain=None):
     """One pass: grade + per-second overlays (synced to the first beep at t0) + intro/finish cards,
     loudness-normalised audio, then the CTD end card appended."""
     out.mkdir(parents=True, exist_ok=True)
     W, H = 1920, 1080
-    end_t = t0 + MINUTES * 60
+    end_t = t0 + ROUNDS * INTERVAL
     ss, dur = 0.0, None
     if only:
         ss, e = (float(v) for v in only.split(":"))
         dur = e - ss
-    end_card(out, W, H)
+    end_card(out, W, H, fps=fps)
     first = max(0, int(ss - t0))           # first overlay second inside the window
     off = t0 + first - ss                   # when that overlay starts, in window time
-    fc = (f"[0:v]{GRADES[grade]},fps=24,format=yuv420p[g];"
-          f"[1:v]fps=24,setpts=PTS-STARTPTS+({off})/TB[o];"
+    fc = (f"[0:v]{GRADES[grade]},fps={fps},format=yuv420p[g];"
+          f"[1:v]fps={fps},setpts=PTS-STARTPTS+({off})/TB[o];"
           f"[g][o]overlay=eof_action=pass:format=auto[v1];"
           f"[v1][2:v]overlay=enable='lt(t,{t0 - ss - 0.3})':format=auto:shortest=1[v2];"
-          f"[v2][3:v]overlay=enable='gte(t,{end_t - ss})':format=auto:shortest=1,format=yuv420p,setsar=1[vb];"
-          f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo[ab];"
-          f"[4:v]fps=24,format=yuv420p,setsar=1[ve];[4:a]aformat=channel_layouts=stereo,aresample=48000[ae];"
+          f"[v2][3:v]overlay=enable='gte(t,{end_t - ss})':format=auto:shortest=1,format=yuv420p,setsar=1[vb];" +
+          (f"[0:a]volume={gain}dB,aresample=192000,alimiter=limit=0.6:attack=1:release=80:level=false,aresample=48000,"
+           f"aformat=channel_layouts=stereo[ab];" if gain is not None else
+           f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo[ab];") +
+          f"[4:v]fps={fps},format=yuv420p,setsar=1[ve];[4:a]aformat=channel_layouts=stereo,aresample=48000[ae];"
           f"[vb][ab][ve][ae]concat=n=2:v=1:a=1[v][a]")
     cmd = (["ffmpeg", "-v", "error", "-y", "-ss", str(ss)] + (["-t", str(dur)] if dur else []) + ["-i", src,
            "-framerate", "1", "-start_number", str(first), "-i", str(out / "ov_%05d.png"),
-           "-loop", "1", "-framerate", "24", "-i", str(out / "intro.png"),
-           "-loop", "1", "-framerate", "24", "-i", str(out / "finish.png"),
+           "-loop", "1", "-framerate", str(fps), "-i", str(out / "intro.png"),
+           "-loop", "1", "-framerate", str(fps), "-i", str(out / "finish.png"),
            "-i", str(out / "endcard.mp4"),
            "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-           "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "192k",
-           "-movflags", "+faststart", final])
+           # delivery encode: plays everywhere, fits GitHub LFS (< 2 GB) for long pieces
+           "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M",
+           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", final])
     subprocess.run(cmd, check=True)
 
 
@@ -213,12 +241,16 @@ def main():
     ap.add_argument("--h", type=int, default=1080)
     ap.add_argument("--grade", default="bright")
     ap.add_argument("--only")
+    ap.add_argument("--plan", default="emom42")
+    ap.add_argument("--fps", default="24")
+    ap.add_argument("--gain", type=float)
     a = ap.parse_args()
+    use_plan(a.plan)
     if a.cmd == "overlays":
         pathlib.Path(a.args[0]).mkdir(parents=True, exist_ok=True)
         make_overlays(pathlib.Path(a.args[0]), a.w, a.h)
     elif a.cmd == "render":
-        render(a.args[0], pathlib.Path(a.args[1]), a.args[2], a.t0, a.grade, a.only)
+        render(a.args[0], pathlib.Path(a.args[1]), a.args[2], a.t0, a.grade, a.only, a.fps, a.gain)
     elif a.cmd == "still":
         overlay(int(a.args[1]), a.w, a.h).save(a.args[0])
 
