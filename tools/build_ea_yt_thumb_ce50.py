@@ -32,34 +32,38 @@ def main():
     a = np.asarray(alpha) > 128
     ys, xs = np.where(a)
     # subject box: head to mid-thigh, with the flexed arms
-    top = max(0, ys.min() - 40)
+    top = max(0, ys.min() - 70)
     x0, x1 = xs.min() - 60, xs.max() + 60
-    bottom = top + int((x1 - x0) * 1.0)  # square-ish crop around the double-biceps
+    bottom = top + int((x1 - x0) * 1.05)  # head to hips around the double-biceps
     box = (int(x0), int(top), int(x1), int(min(1080, bottom)))
-    sub = frame.crop(box)
-    sub_a = alpha.crop(box).filter(ImageFilter.GaussianBlur(1.2))
-    sc = 690 / sub.height
-    sub = sub.resize((int(sub.width * sc), 690), Image.LANCZOS)
-    sub_a = sub_a.resize(sub.size, Image.LANCZOS)
-    sub = ImageEnhance.Contrast(sub).enhance(1.10)
-    sub = ImageEnhance.Brightness(sub).enhance(1.04)
-    sub = ImageEnhance.Sharpness(sub).enhance(1.5)
-
+    # v2 (Edison: the cutout looked pasted on): no cutout. One real photo of him in his gym, graded
+    # dark, with only a heavily feathered light lift on him, fading into the black text column.
+    ph = 720
+    sc = ph / (box[3] - box[1])
+    pw = int(W * 0.62)
+    cx = (box[0] + box[2]) / 2
+    fx0 = cx - pw / sc / 2 + 40 / sc          # centre him in the photo area, slightly right
+    crop = (fx0, box[1], fx0 + pw / sc, box[3])
+    photo = frame.crop(tuple(int(v) for v in crop)).resize((pw, ph), Image.LANCZOS)
+    soft = alpha.crop(tuple(int(v) for v in crop)).resize((pw, ph), Image.LANCZOS)
+    soft = soft.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(6))  # inside his outline: no backlight rim
+    arr = np.asarray(photo, np.float32) / 255.0
+    m = np.asarray(soft, np.float32)[..., None] / 255.0
+    room = np.clip((arr - 0.04) * 0.42, 0, 1) ** 1.15          # room: dark, low contrast
+    room = room * np.array([1.0, 0.98, 0.95])                   # slightly warm, like the EMOM thumb
+    him = np.clip((arr - 0.5) * 1.12 + 0.5, 0, 1) ** 1.08 * 0.97  # him: natural, a touch of contrast
+    out = room * (1 - m) + him * m
+    yy, xx = np.mgrid[0:ph, 0:pw].astype(np.float32)
+    vig = 1 - 0.35 * (((xx - pw * 0.55) / pw) ** 2 + ((yy - ph * 0.45) / ph) ** 2) * 2.2
+    out = np.clip(out * vig[..., None], 0, 1)
+    photo = Image.fromarray((out * 255).astype(np.uint8))
+    photo = ImageEnhance.Sharpness(photo).enhance(1.3)
     canvas = Image.new("RGB", (W, H), BG)
-    # his real gym behind him, dimmed and fading into the dark text side
-    sx = W - sub.width - 15  # keep his left elbow clear of the title
-    # his real gym behind him at the same scale, filling the full height
-    gb = (box[0], box[3] - H / sc, box[0] + (W - sx) / sc, box[3])  # same mapping as the cutout: no ghost
-    bg = frame.crop(tuple(int(v) for v in gb)).resize((W - sx, H), Image.LANCZOS)
-    bg = ImageEnhance.Brightness(bg).enhance(0.36).filter(ImageFilter.GaussianBlur(3))
-    canvas.paste(bg, (sx, 0))
-    fade = Image.new("L", (W, H), 0)
-    fd = np.zeros((H, W), np.float32)
-    ramp = np.clip((np.arange(W) - sx) / 330.0, 0, 1)
-    fd[:] = ramp
-    fade = Image.fromarray((fd * 255).astype(np.uint8))
+    sx = W - pw
+    canvas.paste(photo, (sx, 0))
+    ramp = np.clip((np.arange(W) - sx) / 300.0, 0, 1) ** 1.4
+    fade = Image.fromarray((np.tile(ramp, (H, 1)) * 255).astype(np.uint8))
     canvas = Image.composite(canvas, Image.new("RGB", (W, H), BG), fade)
-    canvas.paste(sub, (sx, H - sub.height), sub_a)
 
     d = ImageDraw.Draw(canvas)
     tracked(d, (58, 50), "50-MINUTE INTERVALS  ·  100 ROUNDS", font(MONT_B, 22), GOLD, 3.2)
