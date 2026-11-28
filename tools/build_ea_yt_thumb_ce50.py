@@ -36,8 +36,8 @@ def main():
     x0, x1 = xs.min() - 60, xs.max() + 60
     bottom = top + int((x1 - x0) * 1.05)  # head to hips around the double-biceps
     box = (int(x0), int(top), int(x1), int(min(1080, bottom)))
-    # v2 (Edison: the cutout looked pasted on): no cutout. One real photo of him in his gym, graded
-    # dark, with only a heavily feathered light lift on him, fading into the black text column.
+    # v2 (Edison: the cutout looked pasted on): no cutout. One real photo of him in his gym,
+    # fading into the black text column.
     ph = 720
     sc = ph / (box[3] - box[1])
     pw = int(W * 0.62)
@@ -45,16 +45,14 @@ def main():
     fx0 = cx - pw / sc / 2 + 40 / sc          # centre him in the photo area, slightly right
     crop = (fx0, box[1], fx0 + pw / sc, box[3])
     photo = frame.crop(tuple(int(v) for v in crop)).resize((pw, ph), Image.LANCZOS)
-    soft = alpha.crop(tuple(int(v) for v in crop)).resize((pw, ph), Image.LANCZOS)
-    soft = soft.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(6))  # inside his outline: no backlight rim
+    # v3 (Edison: the relight left a ring on his arms): no mask at all. One even grade on the whole
+    # photo: highlights (white walls, window) compressed, mids kept, a smooth vignette centred on him.
     arr = np.asarray(photo, np.float32) / 255.0
-    m = np.asarray(soft, np.float32)[..., None] / 255.0
-    room = np.clip((arr - 0.04) * 0.42, 0, 1) ** 1.15          # room: dark, low contrast
-    room = room * np.array([1.0, 0.98, 0.95])                   # slightly warm, like the EMOM thumb
-    him = np.clip((arr - 0.5) * 1.12 + 0.5, 0, 1) ** 1.08 * 0.97  # him: natural, a touch of contrast
-    out = room * (1 - m) + him * m
+    curve_x = np.array([0.0, 0.10, 0.25, 0.45, 0.65, 0.85, 1.0])
+    curve_y = np.array([0.0, 0.06, 0.17, 0.34, 0.43, 0.48, 0.53])
+    out = np.interp(arr, curve_x, curve_y) * np.array([1.0, 0.985, 0.955])
     yy, xx = np.mgrid[0:ph, 0:pw].astype(np.float32)
-    vig = 1 - 0.35 * (((xx - pw * 0.55) / pw) ** 2 + ((yy - ph * 0.45) / ph) ** 2) * 2.2
+    vig = 1 - 0.45 * (((xx - pw * 0.55) / pw) ** 2 + ((yy - ph * 0.40) / ph) ** 2) * 2.2
     out = np.clip(out * vig[..., None], 0, 1)
     photo = Image.fromarray((out * 255).astype(np.uint8))
     photo = ImageEnhance.Sharpness(photo).enhance(1.3)
