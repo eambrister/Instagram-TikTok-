@@ -10,7 +10,7 @@
   - a squat total out of 750.
 - **Edit:** the walk-in and setup are trimmed. The video opens about 7 s before round 1 and ends about 22 s after round 30.
 - **Book-ends:** an intro card, a finish card and the CTD end card. The source audio was very quiet (−29 LUFS) and is raised to YouTube level.
-- **Thumbnail:** `youtube-thumbnail.jpg`, a deep-squat frame from round 28. Standing frames cut his head off at the top, and the low light blurs movement.
+- **Thumbnail:** `youtube-thumbnail.jpg`, the stillest bottom-of-squat frame (round 28, 28:10). It uses the full frame height and is shrunk, never enlarged, so it stays sharp. Standing frames cut his head off.
 
 ## Title options
 

@@ -40,7 +40,11 @@ def main():
     top = max(0, ys.min() - 70)
     x0, x1 = xs.min() - 60, xs.max() + 60
     bottom = top + int((x1 - x0) * 1.05)  # head to hips around the double-biceps
-    if spec.get("body_frac"):
+    if spec.get("full_height"):  # use the whole frame height: the photo is shrunk, never enlarged (sharp)
+        top, bottom = 0, frame.height
+        half = (bottom - top) * 0.55
+        x0, x1 = (xs.min() + xs.max()) / 2 - half, (xs.min() + xs.max()) / 2 + half
+    elif spec.get("body_frac"):
         bottom = top + int((ys.max() - top) * spec["body_frac"])
         half = (bottom - top) * 0.55
         x0, x1 = (xs.min() + xs.max()) / 2 - half, (xs.min() + xs.max()) / 2 + half
