@@ -1,3 +1,4 @@
 *.pdf binary
 outputs/edison-ambrister-emom-42/final/*.mp4 filter=lfs diff=lfs merge=lfs -text
 outputs/edison-ambrister-calisthenics-50/final/*.mp4 filter=lfs diff=lfs merge=lfs -text
+outputs/edison-ambrister-squat-emom-30/final/*.mp4 filter=lfs diff=lfs merge=lfs -text
