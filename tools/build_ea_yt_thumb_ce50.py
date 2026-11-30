@@ -2,8 +2,12 @@
 EMOM-42 thumbnail system: dark left text column (gold kicker, ivory/gold condensed title, serif rep
 numerals, gold total bar), Edison cut out on the right over his own dimmed gym, CTD logo top-right.
 
-    python3 -I tools/build_ea_yt_thumb_ce50.py FRAME.png ALPHA.png OUT.jpg
+    python3 -I tools/build_ea_yt_thumb_ce50.py FRAME.png ALPHA.png OUT.jpg [SPEC.json]
+
+SPEC.json (optional) reuses the layout for other workouts: kicker, title1, title2, rows [[n, label]],
+bar, body_frac (crop head..body_frac of his height instead of the flex box), curve_y (7 tone points).
 """
+import json
 import pathlib
 import sys
 
@@ -27,6 +31,7 @@ def tracked(d, xy, s, f, fill, tr):
 
 
 def main():
+    spec = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else {}
     frame = Image.open(sys.argv[1]).convert("RGB")
     alpha = Image.open(sys.argv[2]).convert("L")
     a = np.asarray(alpha) > 128
@@ -35,6 +40,10 @@ def main():
     top = max(0, ys.min() - 70)
     x0, x1 = xs.min() - 60, xs.max() + 60
     bottom = top + int((x1 - x0) * 1.05)  # head to hips around the double-biceps
+    if spec.get("body_frac"):
+        bottom = top + int((ys.max() - top) * spec["body_frac"])
+        half = (bottom - top) * 0.55
+        x0, x1 = (xs.min() + xs.max()) / 2 - half, (xs.min() + xs.max()) / 2 + half
     box = (int(x0), int(top), int(x1), int(min(1080, bottom)))
     # v2 (Edison: the cutout looked pasted on): no cutout. One real photo of him in his gym,
     # fading into the black text column.
@@ -49,7 +58,7 @@ def main():
     # photo: highlights (white walls, window) compressed, mids kept, a smooth vignette centred on him.
     arr = np.asarray(photo, np.float32) / 255.0
     curve_x = np.array([0.0, 0.10, 0.25, 0.45, 0.65, 0.85, 1.0])
-    curve_y = np.array([0.0, 0.06, 0.17, 0.34, 0.43, 0.48, 0.53])
+    curve_y = np.array(spec.get("curve_y", [0.0, 0.06, 0.17, 0.34, 0.43, 0.48, 0.53]))
     out = np.interp(arr, curve_x, curve_y) * np.array([1.0, 0.985, 0.955])
     yy, xx = np.mgrid[0:ph, 0:pw].astype(np.float32)
     vig = 1 - 0.45 * (((xx - pw * 0.55) / pw) ** 2 + ((yy - ph * 0.40) / ph) ** 2) * 2.2
@@ -64,10 +73,10 @@ def main():
     canvas = Image.composite(canvas, Image.new("RGB", (W, H), BG), fade)
 
     d = ImageDraw.Draw(canvas)
-    tracked(d, (58, 50), "50-MINUTE INTERVALS  ·  100 ROUNDS", font(MONT_B, 22), GOLD, 3.2)
-    d.text((54, 72), "CALISTHENICS", font=font(BARLOW, 124), fill=IVORY)
-    d.text((54, 190), "ENDURANCE", font=font(BARLOW, 146), fill=GOLD)
-    rows = [("130", "PULL-UPS"), ("250", "DIPS"), ("240", "INVERTED ROWS"), ("375", "PUSH-UPS")]  # as done (round 39 swap)
+    tracked(d, (58, 50), spec.get("kicker", "50-MINUTE INTERVALS  ·  100 ROUNDS"), font(MONT_B, 22), GOLD, 3.2)
+    d.text((54, 72), spec.get("title1", "CALISTHENICS"), font=font(BARLOW, 124), fill=IVORY)
+    d.text((54, 190), spec.get("title2", "ENDURANCE"), font=font(BARLOW, 146), fill=GOLD)
+    rows = spec.get("rows") or [("130", "PULL-UPS"), ("250", "DIPS"), ("240", "INVERTED ROWS"), ("375", "PUSH-UPS")]  # as done (round 39 swap)
     fn, fl = font(BODONI, 58), font(BARLOW, 46)
     y = 360
     for n, lab in rows:
@@ -75,7 +84,7 @@ def main():
         d.text((228, y + 10), lab, font=fl, fill=IVORY)
         y += 62
     d.rectangle((52, 622, 560, 690), fill=GOLD)
-    d.text((306, 656), "995 TOTAL REPS", font=font(BARLOW, 52), fill=BG, anchor="mm")
+    d.text((306, 656), spec.get("bar", "995 TOTAL REPS"), font=font(BARLOW, 52), fill=BG, anchor="mm")
     logo = Image.open(ROOT / "brand/assets/ctd-cinematic-logo.png").convert("RGBA").resize((116, 116), Image.LANCZOS)
     canvas.paste(logo, (W - 116 - 26, H - 116 - 22), logo)  # bottom-right: clear of his flexed arms
     canvas.save(sys.argv[3], quality=92)

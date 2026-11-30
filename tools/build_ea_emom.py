@@ -43,6 +43,11 @@ PLANS = {
                         "ONE MOVE EVERY 30 SECONDS  \u00b7  100 ROUNDS  \u00b7  995 REPS"),
                  finish=("50 MINUTES. DONE.", "130 PULL-UPS  \u00b7  250 DIPS  \u00b7  240 ROWS  \u00b7  375 PUSH-UPS  \u00b7  995 REPS")),
 }
+PLANS["sq30"] = dict(  # 30-min squat EMOM (2026-11-30): 25 squats every minute
+    moves=[("SQUATS", 25)], interval=60, rounds=30, unit="MIN", cycle_word="ROUND",
+    intro=("30-MINUTE SQUAT EMOM", "25 SQUATS EVERY MINUTE, ON THE MINUTE",
+           "30 ROUNDS  \u00b7  750 SQUATS  \u00b7  NO EQUIPMENT"),
+    finish=("30 MINUTES. DONE.", "30 ROUNDS  \u00b7  25 SQUATS EVERY MINUTE  \u00b7  750 SQUATS"))
 PLAN = PLANS["emom42"]
 
 
@@ -202,19 +207,23 @@ def end_card(out, W, H, secs=3.0, fps=24):
                     "-shortest", str(out / "endcard.mp4")], check=True)
 
 
-def render(src, out, final, t0, grade, only=None, fps=24, gain=None):
+def render(src, out, final, t0, grade, only=None, fps=24, gain=None, period=None):
+    """period: measured seconds between his timer's beeps when it isn't exactly INTERVAL (the
+    overlay's per-second frames are stretched to match, so round k always starts on beep k)."""
+    period = period or INTERVAL
+    stretch = period / INTERVAL
     """One pass: grade + per-second overlays (synced to the first beep at t0) + intro/finish cards,
     loudness-normalised audio, then the CTD end card appended."""
     out.mkdir(parents=True, exist_ok=True)
     W, H = 1920, 1080
-    end_t = t0 + ROUNDS * INTERVAL
+    end_t = t0 + ROUNDS * period
     ss, dur = 0.0, None
     if only:
         ss, e = (float(v) for v in only.split(":"))
         dur = e - ss
     end_card(out, W, H, fps=fps)
-    first = max(0, int(ss - t0))           # first overlay second inside the window
-    off = t0 + first - ss                   # when that overlay starts, in window time
+    first = max(0, int((ss - t0) / stretch))   # first overlay second inside the window
+    off = t0 + first * stretch - ss             # when that overlay starts, in window time
     fc = (f"[0:v]{GRADES[grade]},fps={fps},format=yuv420p[g];"
           f"[1:v]fps={fps},setpts=PTS-STARTPTS+({off})/TB[o];"
           f"[g][o]overlay=eof_action=pass:format=auto[v1];"
@@ -226,7 +235,7 @@ def render(src, out, final, t0, grade, only=None, fps=24, gain=None):
           f"[4:v]fps={fps},format=yuv420p,setsar=1[ve];[4:a]aformat=channel_layouts=stereo,aresample=48000[ae];"
           f"[vb][ab][ve][ae]concat=n=2:v=1:a=1[v][a]")
     cmd = (["ffmpeg", "-v", "error", "-y", "-ss", str(ss)] + (["-t", str(dur)] if dur else []) + ["-i", src,
-           "-framerate", "1", "-start_number", str(first), "-i", str(out / "ov_%05d.png"),
+           "-framerate", f"{1 / stretch:.6f}", "-start_number", str(first), "-i", str(out / "ov_%05d.png"),
            "-loop", "1", "-framerate", str(fps), "-i", str(out / "intro.png"),
            "-loop", "1", "-framerate", str(fps), "-i", str(out / "finish.png"),
            "-i", str(out / "endcard.mp4"),
@@ -249,13 +258,14 @@ def main():
     ap.add_argument("--plan", default="emom42")
     ap.add_argument("--fps", default="24")
     ap.add_argument("--gain", type=float)
+    ap.add_argument("--period", type=float)
     a = ap.parse_args()
     use_plan(a.plan)
     if a.cmd == "overlays":
         pathlib.Path(a.args[0]).mkdir(parents=True, exist_ok=True)
         make_overlays(pathlib.Path(a.args[0]), a.w, a.h)
     elif a.cmd == "render":
-        render(a.args[0], pathlib.Path(a.args[1]), a.args[2], a.t0, a.grade, a.only, a.fps, a.gain)
+        render(a.args[0], pathlib.Path(a.args[1]), a.args[2], a.t0, a.grade, a.only, a.fps, a.gain, a.period)
     elif a.cmd == "still":
         overlay(int(a.args[1]), a.w, a.h).save(a.args[0])
 
