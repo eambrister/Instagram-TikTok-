@@ -2,7 +2,7 @@
 switch into smooth slow-motion (motion-interpolated) with the club audio slowed and muffled, a
 motivational voice on top with word-timed captions, slow push-in, draining colour, CTD end card.
 
-    python3 -I tools/build_ea_club_voice.py BASE.mp4 VOICE_WORDS.json MIX.wav OUT.mp4
+    python3 -I tools/build_ea_club_voice.py BASE.mp4 VOICE_WORDS.json MIX.wav OUT.mp4 [--no-top]
 """
 import json
 import subprocess
@@ -84,7 +84,8 @@ def main():
             cw, ch = W / z, H / z
             f = np.asarray(im.resize((W, H), Image.BICUBIC, box=((W - cw) / 2, (H - ch) * 0.42, (W + cw) / 2, (H - ch) * 0.42 + ch)), np.float32)
             g = f.mean(2, keepdims=True)
-            sat = 1 - 0.38 * min(1.0, (t - SWITCH) / 1.2)   # colour drains
+            v = min(1.0, (t - SWITCH) / max(0.1, dur - SWITCH - 1.0))
+            sat = 1 - (v * v * (3 - 2 * v))                  # slowly descends into full black and white
             f = g + (f - g) * sat
             f = f * (1 - 0.10 * min(1.0, (t - SWITCH) / 1.2))
             f += rng.normal(0, 5.0, (H, W, 1)).astype(np.float32)   # light film grain
@@ -92,7 +93,8 @@ def main():
             f = f * (1 - 0.7 * fl) + 255 * 0.7 * fl
         f = np.clip(f, 0, 255)
         last = f.copy()  # end card fades from the clean picture (no caption ghost)
-        over(f, top, (W - top.width) // 2, 165)   # inside the top safe area
+        if "--no-top" not in sys.argv:
+            over(f, top, (W - top.width) // 2, 165)   # inside the top safe area
         for gp in caps:
             if gp["t0"] <= t < gp["t1"]:
                 ci = render_caption(gp, t, capf)
