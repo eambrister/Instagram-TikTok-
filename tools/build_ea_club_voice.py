@@ -17,8 +17,25 @@ from build_ea_50_more_days import (BARLOW, MONT_B, MONT_M, IVORY, PALE_GOLD, OBS
                                    font, over, plain, render_caption)
 
 W, H, FPS = 720, 1280, 30
-SWITCH, VOICE_AT, END_CARD = 1.5, 1.6, 1.6
+SWITCH, VOICE_AT, END_CARD = 1.5, 1.6, 0.0  # Edison: no end card on this one
 CENSOR = {"fucking": "F*CKING", "fuck": "F*CK"}
+
+
+def top_text(s="thoughts while in the club", emoji="\U0001F602"):
+    """TikTok-style top caption: white bold text with a dark outline + a colour emoji."""
+    from PIL import ImageDraw, ImageFont
+    f = font(MONT_B, 44)
+    tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    tw = int(tmp.textlength(s, font=f))
+    ef = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)
+    em = Image.new("RGBA", (136, 128), (0, 0, 0, 0))
+    ImageDraw.Draw(em).text((0, 0), emoji, font=ef, embedded_color=True)
+    em = em.crop(em.getbbox()).resize((52, 52), Image.LANCZOS)
+    im = Image.new("RGBA", (tw + 14 + 52 + 20, 80), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.text((8, 40), s, font=f, fill=(255, 255, 255, 255), anchor="lm", stroke_width=5, stroke_fill=(0, 0, 0, 255))
+    im.alpha_composite(em, (8 + tw + 14, 14))
+    return im
 
 
 def main():
@@ -41,6 +58,9 @@ def main():
         t1 = ws[PHRASES[gi + 1][0]]["t"] - 0.05 if gi + 1 < len(PHRASES) else g[-1]["e"] + 0.5
         caps.append(dict(t0=g[0]["t"] - 0.05, t1=t1, words=g))
     capf = font(BARLOW, 84)
+    top = top_text()
+    if top.width > W - 40:
+        top = top.resize((W - 40, int(top.height * (W - 40) / top.width)), Image.LANCZOS)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", base],
                                capture_output=True, text=True).stdout)
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", base, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
@@ -72,6 +92,7 @@ def main():
             f = f * (1 - 0.7 * fl) + 255 * 0.7 * fl
         f = np.clip(f, 0, 255)
         last = f.copy()  # end card fades from the clean picture (no caption ghost)
+        over(f, top, (W - top.width) // 2, 165)   # inside the top safe area
         for gp in caps:
             if gp["t0"] <= t < gp["t1"]:
                 ci = render_caption(gp, t, capf)
