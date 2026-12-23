@@ -38,36 +38,53 @@ def label(d, x, y, text, colour=BONE, anchor="l"):
 
 def cover():
     src = OUT / "source-images/back.png"
-    if src.exists():
-        im = Image.open(src).convert("RGB")
-        s = max(W / im.width, H / im.height)
-        im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
-        img = im.crop(((im.width - W) // 2, 0, (im.width - W) // 2 + W, H))
-        a = np.asarray(img, np.float32)
-        yy = np.arange(H, dtype=np.float32)[:, None]
-        shade = np.clip((560 - yy) / 560, 0, 1) * .55 + np.clip((yy - 1000) / 250, 0, 1) * .8
-        a = a * (1 - shade[..., None]) + np.array(INK, np.float32) * shade[..., None]
-        img = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
-        d = ImageDraw.Draw(img)
-        sh_y, wa_y, sh, wa = SHOULDER_Y, WAIST_Y, SHOULDER_W, WAIST_W
-    else:
+    if not src.exists():
         img = surface(91, light=(0.5, 0.3))
         d = ImageDraw.Draw(img)
-        sh_y, wa_y, sh, wa = 560, 980, 560, 300
-    v_lines(d, sh, wa, sh_y, wa_y)
-    f = font(UTIL, 22)
-    tracked(d, (W - tracked_width("WIDE SHOULDERS", f, 4)) / 2, sh_y - 42, "WIDE SHOULDERS", f, BONE, 4)
-    label(d, W / 2 + (sh + wa) / 4 + 18, (sh_y + wa_y) / 2 - 11, "WIDE LATS", LGOLD)
-    tracked(d, (W - tracked_width("NARROW WAIST", f, 4)) / 2, wa_y + 20, "NARROW WAIST", f, BONE, 4)
-    eyebrow(d, 64, "EDISON TRAINS  ·  CALISTHENICS")
-    y = ctext(d, 110, "THE SCIENCE OF THE", fit(HEAD, "THE SCIENCE OF THE", 72, 900), BONE) + 18
-    ctext(d, y, "V-TAPER", font(HEAD, 190), GOLD)
-    body_lines(d, 1074, "Broad shoulders. Wide lats. Tight waist. Here's how to build it without a gym.", 30, 900, BONE)
-    tracked(d, 1000 - tracked_width("SWIPE  →", font(UTIL, 20), 4), 1150, "SWIPE  →", font(UTIL, 20), LGOLD, 4)
+        v_lines(d, 560, 300, 560, 980)
+        f = font(UTIL, 22)
+        tracked(d, (W - tracked_width("WIDE SHOULDERS", f, 4)) / 2, 518, "WIDE SHOULDERS", f, BONE, 4)
+        label(d, W / 2 + 215 + 18, 759, "WIDE LATS", LGOLD)
+        tracked(d, (W - tracked_width("NARROW WAIST", f, 4)) / 2, 1000, "NARROW WAIST", f, BONE, 4)
+        eyebrow(d, 64, "EDISON TRAINS  ·  CALISTHENICS")
+        y = ctext(d, 110, "THE SCIENCE OF THE", fit(HEAD, "THE SCIENCE OF THE", 72, 900), BONE) + 18
+        ctext(d, y, "V-TAPER", font(HEAD, 190), GOLD)
+        body_lines(d, 1074, "Broad shoulders. Wide lats. Tight waist. Here's how to build it without a gym.", 30, 900, BONE)
+        return img
+    im = Image.open(src).convert("RGB")
+    s = max(W / im.width, H / im.height)
+    im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    img = im.crop(((im.width - W) // 2, 0, (im.width - W) // 2 + W, H))
+    a = np.asarray(img, np.float32)
+    yy = np.arange(H, dtype=np.float32)[:, None]
+    shade = np.clip((yy - 760) / 160, 0, 1) * .75
+    a = a * (1 - shade[..., None]) + np.array(INK, np.float32) * shade[..., None]
+    img = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+    d = ImageDraw.Draw(img)
+    # points on this photo: outer shoulders at y 432, waist at y 681
+    sl, sr, sy = 278, 802, 432
+    wl, wr, wy = 400, 680, 681
+    for (x0, y0), (x1, y1) in (((sl, sy), (wl, wy)), ((sr, sy), (wr, wy))):
+        d.line((x0, y0, x1, y1), fill=GOLD, width=3)
+    d.line((sl, sy, sr, sy), fill=LGOLD, width=1)
+    d.line((wl, wy, wr, wy), fill=LGOLD, width=1)
+    for x, y in ((sl, sy), (sr, sy), (wl, wy), (wr, wy)):
+        d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=GOLD)
+    f = font(UTIL, 19)
+    col = 905
+    for lines, (px, py), ly, c in ((("WIDE", "SHOULDERS"), (sr, sy), sy - 22, BONE),
+                                   (("WIDE", "LATS"), ((sr + wr) / 2, (sy + wy) / 2), (sy + wy) / 2 - 22, LGOLD),
+                                   (("NARROW", "WAIST"), (wr, wy), wy - 22, BONE)):
+        d.line((px + 10, py, col - 12, ly + 22), fill=GOLD, width=2)
+        for k, t in enumerate(lines):
+            tracked(d, col, ly + k * 26, t, f, c, 3)
+    eyebrow(d, 840, "EDISON TRAINS  ·  CALISTHENICS")
+    y = ctext(d, 884, "THE SCIENCE OF THE", fit(HEAD, "THE SCIENCE OF THE", 68, 900), BONE) + 16
+    y = ctext(d, y, "V-TAPER", font(HEAD, 168), GOLD) + 30
+    body_lines(d, y, "Broad shoulders. Wide lats. Tight waist. Built without a gym.", 27, 940, BONE)
     return img
 
 
-SHOULDER_Y, WAIST_Y, SHOULDER_W, WAIST_W = 470, 900, 600, 330
 
 
 def what_it_is():
