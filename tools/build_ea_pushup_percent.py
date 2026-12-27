@@ -48,6 +48,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--end", type=float, default=None)
     ap.add_argument("--fps", default="30000/1001")
+    ap.add_argument("--mute", action="store_true", help="no audio track")
     a = ap.parse_args()
     ups = json.load(open(a.reps))["up"]
     W, H = 720, 1280
@@ -85,10 +86,11 @@ def main():
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.src] + (["-t", str(end)] if end else []) +
                            ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                            "-r", a.fps, "-i", "-", "-i", a.src, "-map", "0:v", "-map", "1:a",
-                            "-af", "loudnorm=I=-14:TP=-2:LRA=9", "-ar", "48000",
-                            "-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
-                            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
+                            "-r", a.fps, "-i", "-"] +
+                           (["-an"] if a.mute else ["-i", a.src, "-map", "0:v", "-map", "1:a", "-af", "loudnorm=I=-14:TP=-2:LRA=9",
+                                                    "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest"]) +
+                           ["-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+                            "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
     k = 0
     last_up = ups[-1]
     while True:
