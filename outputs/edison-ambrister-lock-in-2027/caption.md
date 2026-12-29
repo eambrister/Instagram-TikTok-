@@ -1,6 +1,6 @@
 # It's time to lock in: 2027
 
-`lock-in-2027.mp4` (720 × 1280, 25.6 s). Slowed, graded home-workout footage. A list builds one item at a time, then "MAKE 2027 YOURS". Original music bed.
+`lock-in-2027.mp4` (720 × 1280, 25.6 s). Slowed, graded home-workout footage. The full list appears all at once, centred, then "MAKE 2027 YOURS". No sound: add music in the app when posting.
 
 ```
 It's time to lock in. 🔒

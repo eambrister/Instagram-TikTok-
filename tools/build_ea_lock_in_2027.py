@@ -21,6 +21,7 @@ ITEMS = ["HIGH PROTEIN", "CALORIE DEFICIT", "HIGH FIBER", "15,000\u201320,000 ST
          "LESS SUGAR & NO PROCESSED FOOD", "WHOLE FOODS ONLY"]
 HOOK_END, LIST_T0, STEP, OUTRO = 3.2, 3.4, 1.9, 21.0
 X0, Y0, DY = 64, 300, 86
+CDY = 84
 
 
 def ease(u):
@@ -48,6 +49,7 @@ def main():
     k_big = fit(text_img("LOCK IN.", font(BARLOW, 210), IVORY, 6), W - 80)
     nums = [text_img(f"{i + 1:02d}", font(BARLOW, 56), PALE_GOLD, 3) for i in range(len(ITEMS))]
     lines = [fit(text_img(s, font(BARLOW, 60), IVORY, 3), W - X0 - 110 - 30) for s in ITEMS]
+    clines = [fit(text_img(x, font(BARLOW, 62), IVORY if i % 2 == 0 else PALE_GOLD, 3), W - 70) for i, x in enumerate(ITEMS)]
     m1 = text_img("MAKE", font(BARLOW, 140), IVORY, 5)
     m2 = fit(text_img("2027", font(BARLOW, 300), PALE_GOLD, 7), W - 80)
     m3 = text_img("YOURS.", font(BARLOW, 140), IVORY, 5)
@@ -55,7 +57,7 @@ def main():
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", base, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                             "-i", "-", "-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "18",
-                            "-pix_fmt", "yuv420p", str(pathlib.Path(out).with_suffix(".video.mp4"))], stdin=subprocess.PIPE)
+                            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(pathlib.Path(out).with_suffix(".video.mp4"))], stdin=subprocess.PIPE)
     k = 0
     while True:
         buf = dec.stdout.read(W * H * 3)
@@ -74,17 +76,11 @@ def main():
                 over(f, im, (W - im.width) // 2, 560 - (im.height - k_big.height) // 2, min(1.0, (t - 0.8) / 0.08) * min(1.0, (HOOK_END - t) / 0.25))
         elif t < OUTRO + 0.3:
             fade = 1.0 if t < OUTRO else max(0.0, 1 - (t - OUTRO) / 0.3)
-            for i in range(len(ITEMS)):
-                ts = LIST_T0 + i * STEP
-                if t < ts:
-                    break
-                u = ease((t - ts) / 0.35)
-                cur = t < ts + STEP or i == len(ITEMS) - 1
-                dim = 1.0 if cur else 0.55
-                y = Y0 + i * DY
-                dx = int(-40 * (1 - u))
-                over(f, nums[i], X0 + dx, y + 4, u * fade * (1.0 if cur else 0.7))
-                over(f, lines[i], X0 + 100 + dx, y, u * dim * fade)
+            u = ease((t - LIST_T0) / 0.4) if t >= LIST_T0 else 0.0
+            # whole list at once, every line centred
+            top = (H - (len(clines) * CDY)) // 2 - 10
+            for i, im in enumerate(clines):
+                over(f, im, (W - im.width) // 2, top + i * CDY + int(16 * (1 - u)), u * fade)
         else:
             u = ease((t - OUTRO - 0.3) / 0.3)
             over(f, m1, (W - m1.width) // 2, 400 + int(20 * (1 - u)), u)
@@ -102,36 +98,7 @@ def main():
     enc.stdin.close()
     enc.wait()
 
-    # sound: original music bed + a soft whoosh per line, hits on LOCK IN and 2027
-    tmp = pathlib.Path(out).with_suffix(".bed.wav")
-    subprocess.run([sys.executable, "-I", str(ROOT / "video/tools/make_music.py"), str(tmp), "--seconds", f"{dur + 1:.2f}"], check=True)
-    bed, sr = sf.read(tmp, dtype="float32")
-    if bed.ndim > 1:
-        bed = bed.mean(1)
-    if sr != SR:
-        bed = np.interp(np.arange(int(len(bed) * SR / sr)) * sr / SR, np.arange(len(bed)), bed).astype(np.float32)
-    n = int(dur * SR)
-    mix = np.zeros(n, np.float32)
-    bed = bed[:n] / (np.abs(bed).max() + 1e-9) * 0.5
-    fade = np.ones(len(bed), np.float32)
-    fade[:SR // 2] = np.linspace(0, 1, SR // 2)
-    fade[-int(1.2 * SR):] = np.linspace(1, 0, int(1.2 * SR))
-    mix[:len(bed)] += bed * fade
-
-    def place(t, clip, g):
-        i = int(t * SR)
-        c = clip[:max(0, n - i)]
-        mix[i:i + len(c)] += c * g
-
-    place(0.8, impact(), 0.9)
-    for i in range(len(ITEMS)):
-        place(LIST_T0 + i * STEP - 0.12, whoosh(0.35, 0.12), 0.35)
-    place(OUTRO + 0.75, impact(), 1.0)
-    sf.write(tmp, mix / max(1.0, np.abs(mix).max() / 0.95), SR)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(pathlib.Path(out).with_suffix(".video.mp4")), "-i", str(tmp),
-                    "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                    "-af", "loudnorm=I=-14:TP=-2:LRA=9,aresample=48000", "-c:a", "aac", "-b:a", "192k", "-shortest",
-                    "-movflags", "+faststart", out], check=True)
+    pathlib.Path(out).with_suffix(".video.mp4").replace(out)   # silent: no music, no sound effects
     print("done", round(dur, 2), "s")
 
 
