@@ -10,3 +10,15 @@ Walk alone for a while. You'll come back different.
 
 #lockin #2027goals #discipline #mindset #walking #motivation
 ```
+
+## Cinematic version (single quote)
+
+`walk-stay-locked-in.mp4` (720 × 1280, 16 s, no sound). Smooth slow motion, film grade (teal shadows, warm highlights, soft contrast, grain), thin black bars, and one quote in serif type: STAY HUMBLE. / STAY HUNGRY. / STAY LOCKED IN. Fades in from and out to black.
+
+```
+Stay humble. Stay hungry. Stay locked in. 🔒
+
+2027 is a quiet grind. One step at a time.
+
+#lockin #stayhumble #stayhungry #discipline #2027goals #mindset
+```
